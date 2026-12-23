@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { ok, isAuthed, privateName, readJson, writeJson } from './_util.js';
 
 // Youth recruitment enquiries (form on the Youth page).
-//   POST {action:'youth', first, last, dob, teamType, position, club, parent, email, phone, message, consent}  (public)
+//   POST {action:'youth', first, last, dob, teamType, position, club, day, level, parent, email, phone, message, consent}  (public)
 //        -> saves the enquiry, then emails the youth recruitment inbox via Resend (Reply goes to the parent)
 //   GET  (admin)                                  -> { items (newest first), to, emailReady }   ?format=csv for a download
 //   POST (admin) {action:'status', id, status}    status: new | contacted | closed
@@ -17,6 +17,8 @@ import { ok, isAuthed, privateName, readJson, writeJson } from './_util.js';
 const DEFAULT_TO = ['recruitment@afctottonyouth.com'];
 const FROM = process.env.ENQUIRY_FROM || 'AFC Totton Youth website <youth@notify.afctotton.com>';
 const STATUSES = ['new', 'contacted', 'closed'];
+const DAYS = ['Saturday', 'Sunday', 'Both'];
+const LEVELS = ['JPL', 'High grassroots', 'Medium grassroots', 'Low grassroots'];
 const KEEP_DAYS = 365;
 const S = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -87,6 +89,8 @@ function rows(e) {
     ['Team', e.teamType],
     ['Position', e.position || 'Not sure / any'],
     ['Current club', e.club || '—'],
+    ['Day', e.day || '—'],
+    ['Level', e.level || 'Not sure'],
     ['Parent / guardian', e.parent],
     ['Email', e.email],
     ['Phone', e.phone],
@@ -129,7 +133,7 @@ export default async function handler(req, res) {
       if (b.website || !(Number(b.el) > 2500)) return ok(res, { thanks: true }); // honeypot / too fast = bot
       const e = {
         first: S(b.first, 60), last: S(b.last, 60), dob: S(b.dob, 10), teamType: S(b.teamType, 40),
-        position: S(b.position, 40), club: S(b.club, 80), parent: S(b.parent, 80),
+        position: S(b.position, 40), club: S(b.club, 80), day: S(b.day, 20), level: S(b.level, 40), parent: S(b.parent, 80),
         email: S(b.email, 120).toLowerCase(), phone: S(b.phone, 30),
         message: String(b.message == null ? '' : b.message).trim().slice(0, 1000)
       };
@@ -137,6 +141,9 @@ export default async function handler(req, res) {
       const ag = ageGroupFor(e.dob);
       if (!ag || ag.group < 5 || ag.group > 21) return res.status(400).json({ error: 'Please check the player’s date of birth.' });
       if (!['Boys / mixed team', 'Girls team', 'Not sure yet'].includes(e.teamType)) return res.status(400).json({ error: 'Please choose a team.' });
+      // blank is allowed here so a page opened before these questions were added can still send
+      if (e.day && !DAYS.includes(e.day)) return res.status(400).json({ error: 'Please choose a day.' });
+      if (e.level && !LEVELS.includes(e.level)) return res.status(400).json({ error: 'Please choose a level.' });
       if (!e.parent) return res.status(400).json({ error: 'Please enter the parent or guardian’s name.' });
       if (!EMAIL_RE.test(e.email)) return res.status(400).json({ error: 'Please enter a valid email address.' });
       if (e.phone.replace(/\D/g, '').length < 10) return res.status(400).json({ error: 'Please enter a contact phone number.' });
@@ -166,8 +173,8 @@ export default async function handler(req, res) {
       }
       items.sort((a, c) => String(c.ts).localeCompare(String(a.ts)));
       if (req.query.format === 'csv') {
-        const out = [['ref', 'submitted', 'status', 'player_first', 'player_last', 'date_of_birth', 'age_group', 'season', 'team', 'position', 'current_club', 'parent_guardian', 'email', 'phone', 'message', 'email_alert']]
-          .concat(items.map(e => [e.id, ukTime(e.ts), e.status, e.first, e.last, e.dob, 'U' + e.ageGroup, e.season, e.teamType, e.position, e.club, e.parent, e.email, e.phone, e.message, e.alert && e.alert.sent ? 'sent' : 'not sent']))
+        const out = [['ref', 'submitted', 'status', 'player_first', 'player_last', 'date_of_birth', 'age_group', 'season', 'team', 'position', 'current_club', 'day', 'level', 'parent_guardian', 'email', 'phone', 'message', 'email_alert']]
+          .concat(items.map(e => [e.id, ukTime(e.ts), e.status, e.first, e.last, e.dob, 'U' + e.ageGroup, e.season, e.teamType, e.position, e.club, e.day, e.level, e.parent, e.email, e.phone, e.message, e.alert && e.alert.sent ? 'sent' : 'not sent']))
           .map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', 'attachment; filename="youth-enquiries.csv"');
@@ -188,7 +195,7 @@ export default async function handler(req, res) {
     if (b.action === 'test') {
       const sample = {
         id: 'test', ts: new Date().toISOString(), first: 'Test', last: 'Player', dob: '2016-03-12', ageGroup: (ageGroupFor('2016-03-12') || {}).group,
-        season: (ageGroupFor('2016-03-12') || {}).season, teamType: 'Boys / mixed team', position: 'Midfielder', club: 'None',
+        season: (ageGroupFor('2016-03-12') || {}).season, teamType: 'Boys / mixed team', position: 'Midfielder', club: 'None', day: 'Both', level: 'High grassroots',
         parent: 'Website test', email: 'recruitment@afctottonyouth.com', phone: '023 8086 8981', message: 'This is a test of the Youth page enquiry form alerts.'
       };
       const to = await recipients();
