@@ -53,6 +53,7 @@ function draw(){
       </div>
       <div style="font-size:13px;color:#5b6272;line-height:1.7;margin-top:6px">
         Born ${esc(dob(e.dob))} &middot; Position: ${esc(e.position || 'not sure / any')} &middot; Current club: ${esc(e.club || '—')}<br>
+        Day: ${esc(e.day || '—')} &middot; Level: ${esc(e.level || '—')}<br>
         Parent/guardian: <b style="color:#151C36">${esc(e.parent)}</b> &middot; <a href="mailto:${esc(e.email)}?subject=${encodeURIComponent('AFC Totton Youth — ' + e.first + ' ' + e.last)}">${esc(e.email)}</a> &middot; <a href="tel:${esc(tel)}">${esc(e.phone)}</a>
         ${e.message ? `<div style="margin-top:6px;padding:8px 10px;background:#F4F6FA;border-radius:3px;white-space:pre-wrap;color:#151C36">${esc(e.message)}</div>` : ''}
         <div style="margin-top:6px;font-size:12px">${al.sent ? '&#9993; Emailed to ' + esc((al.to || []).join(', ')) : '<span style="color:#B3261E">&#9888; Email alert not sent' + (al.error ? ' (' + esc(al.error) + ')' : '') + '</span>'}</div>
