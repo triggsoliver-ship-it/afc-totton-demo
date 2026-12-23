@@ -25,7 +25,7 @@ html[data-theme=dark] .agegrp ul b{color:#E8ECF5}
 .yjgrid>*{min-width:0}
 .yform{background:#fff;border:1px solid var(--line);border-top:4px solid #151C36;border-radius:6px;padding:24px;display:grid;gap:12px;box-shadow:0 14px 34px rgba(10,15,34,.06)}
 .yform .yf-h{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#5B7AB8;margin:4px 0 -2px}
-.yform .yrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.yform .yrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
 .yform .yrow>*{min-width:0}
 .yform label{display:grid;gap:5px;font-size:12.5px;font-weight:700;color:#151C36}
 .yform label span{font-weight:400;color:#8a90a0}
@@ -143,6 +143,10 @@ html[data-theme=dark] .ymsg{color:#FF8A80}
 <label>Position <span>(optional)</span><select name="position"><option value="">Not sure / any</option><option>Goalkeeper</option><option>Defender</option><option>Midfielder</option><option>Forward</option></select></label>
 <label>Current club <span>(optional)</span><input name="club" maxlength="80" autocomplete="off"></label>
 </div>
+<div class="yrow">
+<label>Day<select name="day" required><option value="">Choose&hellip;</option><option>Saturday</option><option>Sunday</option><option>Both</option></select></label>
+<label>Level <span>(optional)</span><select name="level"><option value="">Not sure</option><option>JPL</option><option>High grassroots</option><option>Medium grassroots</option><option>Low grassroots</option></select></label>
+</div>
 <div class="yf-h">Parent or guardian</div>
 <label>Your name<input name="parent" required maxlength="80" autocomplete="name"></label>
 <div class="yrow">
@@ -179,7 +183,7 @@ html[data-theme=dark] .ymsg{color:#FF8A80}
   var msg = document.getElementById('ymsg');
   f.addEventListener('submit', function(e){
     e.preventDefault(); msg.textContent = '';
-    var need = [['first','the player’s first name'],['last','the player’s last name'],['dob','the player’s date of birth'],['teamType','a team'],['parent','your name'],['email','your email address'],['phone','a phone number']];
+    var need = [['first','the player’s first name'],['last','the player’s last name'],['dob','the player’s date of birth'],['teamType','a team'],['day','a day'],['parent','your name'],['email','your email address'],['phone','a phone number']];
     for (var i = 0; i < need.length; i++){ if (!String(f[need[i][0]].value || '').trim()){ msg.textContent = 'Please add ' + need[i][1] + '.'; f[need[i][0]].focus(); return; } }
     var g = group(f.dob.value); if (!g || g < 5 || g > 21){ msg.textContent = 'Please check the player’s date of birth.'; f.dob.focus(); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim())){ msg.textContent = 'Please check your email address.'; f.email.focus(); return; }
@@ -187,7 +191,7 @@ html[data-theme=dark] .ymsg{color:#FF8A80}
     if (!f.consent.checked){ msg.textContent = 'Please tick the box to confirm you’re happy for us to contact you.'; return; }
     var btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
     var body = { action: 'youth', consent: true, el: Date.now() - t0, website: f.website.value };
-    ['first','last','dob','teamType','position','club','parent','email','phone','message'].forEach(function(k){ body[k] = f[k].value; });
+    ['first','last','dob','teamType','position','club','day','level','parent','email','phone','message'].forEach(function(k){ body[k] = f[k].value; });
     fetch('/api/enquiries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { ok: r.ok, j: j }; }); })
       .then(function(x){
